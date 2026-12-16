@@ -63,6 +63,44 @@ app.post('/animais', async (req, res) => {
   }
 });
 
+// Atualizar dados de um animal
+app.put('/animais/:id', async (req, res) => {
+  const { brinco, raca, sexo, lote_id } = req.body;
+  try {
+    const { rows } = await db.query(
+      'UPDATE animais SET brinco = $1, raca = $2, sexo = $3, lote_id = $4 WHERE id = $5 RETURNING *',
+      [brinco, raca, sexo, lote_id, req.params.id]
+    );
+    if (rows.length === 0) {
+      return res.status(404).json({ erro: 'Animal não encontrado' });
+    }
+    res.json(rows[0]);
+  } catch (erro) {
+    if (erro.code === '23505') {
+      return res.status(400).json({ erro: 'Brinco já cadastrado' });
+    }
+    if (erro.code === '23503') {
+      return res.status(400).json({ erro: 'Lote não encontrado' });
+    }
+    if (erro.code === '23514') {
+      return res.status(400).json({ erro: 'Sexo inválido' });
+    }
+    res.status(500).json({ erro: 'Erro ao atualizar animal' });
+  }
+});
+
+// Excluir animal
+app.delete('/animais/:id', async (req, res) => {
+  const { rows } = await db.query(
+    'DELETE FROM animais WHERE id = $1 RETURNING *',
+    [req.params.id]
+  );
+  if (rows.length === 0) {
+    return res.status(404).json({ erro: 'Animal não encontrado' });
+  }
+  res.json({ mensagem: 'Animal excluído', animal: rows[0] });
+});
+
 // Histórico de pesagens de um animal
 app.get('/animais/:id/pesagens', async (req, res) => {
   const { rows } = await db.query(

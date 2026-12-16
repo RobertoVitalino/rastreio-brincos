@@ -7,6 +7,7 @@ export default function App() {
   const [lotes, setLotes] = useState([]);
   const [form, setForm] = useState({ brinco: '', raca: '', sexo: 'M', lote_id: '' });
   const [loteForm, setLoteForm] = useState({ nome: '', curral: '' });
+  const [editandoId, setEditandoId] = useState(null);
   const [mensagem, setMensagem] = useState('');
   const [animalSelecionado, setAnimalSelecionado] = useState(null);
   const [pesagens, setPesagens] = useState([]);
@@ -14,7 +15,9 @@ export default function App() {
 
   async function carregar() {
     const resp = await fetch(`${API}/animais`);
-    setAnimais(await resp.json());
+    const dados = await resp.json();
+    setAnimais(dados);
+    return dados;
   }
 
   async function carregarLotes(loteSelecionado = '') {
@@ -48,20 +51,60 @@ export default function App() {
 
   async function cadastrar(e) {
     e.preventDefault();
-    const resp = await fetch(`${API}/animais`, {
-      method: 'POST',
+    const atualizando = editandoId !== null;
+    const resp = await fetch(`${API}/animais${atualizando ? `/${editandoId}` : ''}`, {
+      method: atualizando ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...form, lote_id: Number(form.lote_id) }),
     });
     const dados = await resp.json();
     if (!resp.ok) return setMensagem(dados.erro);
-    setMensagem(`Animal ${dados.brinco} cadastrado!`);
-    setForm({ ...form, brinco: '', raca: '' });
+    setMensagem(atualizando ? `Animal ${dados.brinco} atualizado!` : `Animal ${dados.brinco} cadastrado!`);
+    setEditandoId(null);
+    setForm({ brinco: '', raca: '', sexo: 'M', lote_id: String(dados.lote_id || '') });
+    const lista = await carregar();
+    if (atualizando) {
+      setAnimalSelecionado(lista.find((animal) => animal.id === dados.id) || null);
+    }
+    carregarLotes();
+  }
+
+  function editarAnimal() {
+    setEditandoId(animalSelecionado.id);
+    setForm({
+      brinco: animalSelecionado.brinco,
+      raca: animalSelecionado.raca || '',
+      sexo: animalSelecionado.sexo,
+      lote_id: String(animalSelecionado.lote_id || ''),
+    });
+    setMensagem('');
+  }
+
+  async function excluirAnimal() {
+    if (!window.confirm(`Tem certeza que deseja excluir o animal ${animalSelecionado.brinco}?`)) return;
+
+    const resp = await fetch(`${API}/animais/${animalSelecionado.id}`, { method: 'DELETE' });
+    const dados = await resp.json();
+    if (!resp.ok) return setMensagem(dados.erro);
+    setMensagem(`Animal ${animalSelecionado.brinco} excluído.`);
+    setAnimalSelecionado(null);
+    setPesagens([]);
+    setEditandoId(null);
+    setForm({ brinco: '', raca: '', sexo: 'M', lote_id: form.lote_id });
     carregar();
     carregarLotes();
   }
 
+  function cancelarEdicao() {
+    setEditandoId(null);
+    setForm({ brinco: '', raca: '', sexo: 'M', lote_id: form.lote_id });
+    setMensagem('');
+  }
+
   async function selecionarAnimal(animal) {
+    if (editandoId !== null && editandoId !== animal.id) {
+      cancelarEdicao();
+    }
     setAnimalSelecionado(animal);
     setPesagens([]);
     setPeso('');
@@ -129,7 +172,7 @@ export default function App() {
         )}
       </section>
 
-      <h2>Cadastrar animal</h2>
+      <h2>{editandoId !== null ? 'Editar animal' : 'Cadastrar animal'}</h2>
       <form onSubmit={cadastrar} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         <input placeholder="Brinco" value={form.brinco} onChange={mudar('brinco')} required />
         <input placeholder="Raça" value={form.raca} onChange={mudar('raca')} />
@@ -143,7 +186,10 @@ export default function App() {
             <option key={lote.id} value={lote.id}>{lote.nome}</option>
           ))}
         </select>
-        <button type="submit" disabled={lotes.length === 0}>Cadastrar</button>
+        <button type="submit" disabled={lotes.length === 0}>
+          {editandoId !== null ? 'Salvar alterações' : 'Cadastrar'}
+        </button>
+        {editandoId !== null && <button type="button" onClick={cancelarEdicao}>Cancelar</button>}
       </form>
 
       {mensagem && <p><b>{mensagem}</b></p>}
@@ -181,6 +227,10 @@ export default function App() {
       {animalSelecionado && (
         <section style={{ marginTop: 24 }}>
           <h2>Pesagens do animal {animalSelecionado.brinco}</h2>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
+            <button type="button" onClick={editarAnimal}>Editar</button>
+            <button type="button" onClick={excluirAnimal}>Excluir</button>
+          </div>
           <p>
             Ganho de peso total desde a primeira pesagem:{' '}
             <b>{ganhoTotal.toFixed(2)} kg</b>
