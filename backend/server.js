@@ -8,6 +8,35 @@ app.use(express.json());
 
 const db = new Pool({ database: 'rastreio_brincos' });
 
+// Listar lotes com a quantidade de animais
+app.get('/lotes', async (req, res) => {
+  const { rows } = await db.query(`
+    SELECT l.*, COUNT(a.id)::int AS quantidade_animais
+    FROM lotes l LEFT JOIN animais a ON a.lote_id = l.id
+    GROUP BY l.id
+    ORDER BY l.nome`);
+  res.json(rows);
+});
+
+// Cadastrar lote
+app.post('/lotes', async (req, res) => {
+  const nome = typeof req.body.nome === 'string' ? req.body.nome.trim() : '';
+  const curral = typeof req.body.curral === 'string' ? req.body.curral.trim() : '';
+  if (!nome) {
+    return res.status(400).json({ erro: 'Informe o nome do lote' });
+  }
+
+  try {
+    const { rows } = await db.query(
+      'INSERT INTO lotes (nome, curral) VALUES ($1, $2) RETURNING *',
+      [nome, curral || null]
+    );
+    res.status(201).json(rows[0]);
+  } catch (erro) {
+    res.status(500).json({ erro: 'Erro ao cadastrar lote' });
+  }
+});
+
 // Listar animais com o nome do lote
 app.get('/animais', async (req, res) => {
   const { rows } = await db.query(`

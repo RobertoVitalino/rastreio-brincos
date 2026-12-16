@@ -4,7 +4,9 @@ const API = 'http://localhost:3000';
 
 export default function App() {
   const [animais, setAnimais] = useState([]);
-  const [form, setForm] = useState({ brinco: '', raca: '', sexo: 'M', lote_id: 1 });
+  const [lotes, setLotes] = useState([]);
+  const [form, setForm] = useState({ brinco: '', raca: '', sexo: 'M', lote_id: '' });
+  const [loteForm, setLoteForm] = useState({ nome: '', curral: '' });
   const [mensagem, setMensagem] = useState('');
   const [animalSelecionado, setAnimalSelecionado] = useState(null);
   const [pesagens, setPesagens] = useState([]);
@@ -15,20 +17,48 @@ export default function App() {
     setAnimais(await resp.json());
   }
 
-  useEffect(() => { carregar(); }, []);
+  async function carregarLotes(loteSelecionado = '') {
+    const resp = await fetch(`${API}/lotes`);
+    const dados = await resp.json();
+    setLotes(dados);
+    setForm((atual) => ({
+      ...atual,
+      lote_id: loteSelecionado || atual.lote_id || (dados[0] ? String(dados[0].id) : ''),
+    }));
+  }
+
+  useEffect(() => {
+    carregar();
+    carregarLotes();
+  }, []);
+
+  async function cadastrarLote(e) {
+    e.preventDefault();
+    const resp = await fetch(`${API}/lotes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(loteForm),
+    });
+    const dados = await resp.json();
+    if (!resp.ok) return setMensagem(dados.erro);
+    setMensagem(`Lote ${dados.nome} cadastrado!`);
+    setLoteForm({ nome: '', curral: '' });
+    carregarLotes(String(dados.id));
+  }
 
   async function cadastrar(e) {
     e.preventDefault();
     const resp = await fetch(`${API}/animais`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, lote_id: Number(form.lote_id) }),
     });
     const dados = await resp.json();
     if (!resp.ok) return setMensagem(dados.erro);
     setMensagem(`Animal ${dados.brinco} cadastrado!`);
     setForm({ ...form, brinco: '', raca: '' });
     carregar();
+    carregarLotes();
   }
 
   async function selecionarAnimal(animal) {
@@ -62,6 +92,44 @@ export default function App() {
     <div style={{ maxWidth: 700, margin: '40px auto', fontFamily: 'sans-serif' }}>
       <h1>🐂 Rastreio de Brincos</h1>
 
+      <section style={{ marginBottom: 24 }}>
+        <h2>Cadastro de lotes</h2>
+        <form onSubmit={cadastrarLote} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+          <input
+            placeholder="Nome do lote"
+            value={loteForm.nome}
+            onChange={(e) => setLoteForm({ ...loteForm, nome: e.target.value })}
+            required
+          />
+          <input
+            placeholder="Curral"
+            value={loteForm.curral}
+            onChange={(e) => setLoteForm({ ...loteForm, curral: e.target.value })}
+          />
+          <button type="submit">Cadastrar lote</button>
+        </form>
+
+        {lotes.length === 0 ? (
+          <p>Nenhum lote cadastrado.</p>
+        ) : (
+          <table border="1" cellPadding="8" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr><th>Lote</th><th>Curral</th><th>Animais</th></tr>
+            </thead>
+            <tbody>
+              {lotes.map((lote) => (
+                <tr key={lote.id}>
+                  <td>{lote.nome}</td>
+                  <td>{lote.curral || '—'}</td>
+                  <td>{lote.quantidade_animais}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <h2>Cadastrar animal</h2>
       <form onSubmit={cadastrar} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
         <input placeholder="Brinco" value={form.brinco} onChange={mudar('brinco')} required />
         <input placeholder="Raça" value={form.raca} onChange={mudar('raca')} />
@@ -69,7 +137,13 @@ export default function App() {
           <option value="M">Macho</option>
           <option value="F">Fêmea</option>
         </select>
-        <button type="submit">Cadastrar</button>
+        <select value={form.lote_id} onChange={mudar('lote_id')} required>
+          <option value="">Selecione um lote</option>
+          {lotes.map((lote) => (
+            <option key={lote.id} value={lote.id}>{lote.nome}</option>
+          ))}
+        </select>
+        <button type="submit" disabled={lotes.length === 0}>Cadastrar</button>
       </form>
 
       {mensagem && <p><b>{mensagem}</b></p>}
