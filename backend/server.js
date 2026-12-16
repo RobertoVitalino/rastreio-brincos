@@ -37,10 +37,31 @@ app.post('/animais', async (req, res) => {
 // Histórico de pesagens de um animal
 app.get('/animais/:id/pesagens', async (req, res) => {
   const { rows } = await db.query(
-    'SELECT * FROM pesagens WHERE animal_id = $1 ORDER BY data',
+    'SELECT * FROM pesagens WHERE animal_id = $1 ORDER BY data, id',
     [req.params.id]
   );
   res.json(rows);
+});
+
+// Registrar pesagem de um animal
+app.post('/animais/:id/pesagens', async (req, res) => {
+  const peso = Number(req.body.peso_kg);
+  if (!Number.isFinite(peso) || peso <= 0) {
+    return res.status(400).json({ erro: 'Informe um peso válido maior que zero' });
+  }
+
+  try {
+    const { rows } = await db.query(
+      'INSERT INTO pesagens (animal_id, peso_kg) VALUES ($1, $2) RETURNING *',
+      [req.params.id, peso]
+    );
+    res.status(201).json(rows[0]);
+  } catch (erro) {
+    if (erro.code === '23503') {
+      return res.status(404).json({ erro: 'Animal não encontrado' });
+    }
+    res.status(500).json({ erro: 'Erro ao registrar pesagem' });
+  }
 });
 
 app.listen(3000, () => console.log('API rodando em http://localhost:3000'));
