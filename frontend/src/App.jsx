@@ -88,7 +88,11 @@ export default function App() {
               }}
               tabIndex={0}
               aria-label={`Ver pesagens do animal ${a.brinco}`}
-              style={{ cursor: 'pointer', background: animalSelecionado?.id === a.id ? '#eef6ee' : 'white' }}
+              style={{
+                cursor: 'pointer',
+                background: animalSelecionado?.id === a.id ? '#173b63' : 'white',
+                color: animalSelecionado?.id === a.id ? 'white' : 'inherit',
+              }}
             >
               <td>{a.brinco}</td>
               <td>{a.raca}</td>
