@@ -1,0 +1,22 @@
+CREATE TABLE lotes (
+  id SERIAL PRIMARY KEY,
+  nome VARCHAR(100) NOT NULL,
+  curral VARCHAR(50),
+  data_criacao DATE DEFAULT CURRENT_DATE
+);
+
+CREATE TABLE animais (
+  id SERIAL PRIMARY KEY,
+  brinco VARCHAR(30) UNIQUE NOT NULL,
+  raca VARCHAR(50),
+  sexo CHAR(1) CHECK (sexo IN ('M', 'F')),
+  data_entrada DATE DEFAULT CURRENT_DATE,
+  lote_id INTEGER REFERENCES lotes(id)
+);
+
+CREATE TABLE pesagens (
+  id SERIAL PRIMARY KEY,
+  animal_id INTEGER NOT NULL REFERENCES animais(id) ON DELETE CASCADE,
+  peso_kg NUMERIC(6,2) NOT NULL CHECK (peso_kg > 0),
+  data DATE DEFAULT CURRENT_DATE
+);
